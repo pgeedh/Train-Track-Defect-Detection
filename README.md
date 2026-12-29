@@ -49,9 +49,40 @@ The crop values suit the segments shown above (from 2:50 and 0:10). Elsewhere in
 
 1. **Crop** each frame to the region that contains the track, then convert it to grayscale.
 2. **Equalize** the histogram to raise contrast.
-3. **Blur and blend**: a Gaussian blur, then a weighted average (20% current frame, 80% history) to suppress flicker.
-4. **Filter** with a 5×5 vertical-line kernel so the rails stand out.
+3. **Blur and blend**: a Gaussian blur, then an equal mix of the current frame and the history to suppress flicker.
+4. **Filter** for thin lines, both bright (sunlit rail heads) and dark (rails against snow).
 5. **Search and fit**: 20 sliding windows per rail step from the bottom of the frame upward, and a Bézier curve is drawn through the points they find.
+
+## Accuracy
+
+The share of curve positions within 8 px of a hand-marked rail, and the median error, on 390 px wide crops:
+
+| Clip | Within 8 px | Median error |
+| --- | --- | --- |
+| Daylight | 88% | 3 px |
+| Snow | 98% | 3 px |
+
+This is a small check: 8 frames, 5 heights on each rail. Some of these frames were also used to tune the filter, so expect lower figures on new footage. To rerun it:
+
+```bash
+python docs/evaluate.py
+```
+
+## Use it from Python
+
+```python
+import cv2
+from main import RailTracker
+
+tracker = RailTracker(left=450, right=840, top=330)
+video = cv2.VideoCapture("path/to/video.mp4")
+
+ok, frame = video.read()
+if ok:
+    rails_drawn = tracker.process(frame)["output"]
+```
+
+Reuse one tracker for consecutive frames, since it smooths each frame with the ones before it.
 
 ## Options
 
@@ -66,9 +97,17 @@ The crop values suit the segments shown above (from 2:50 and 0:10). Elsewhere in
 
 - The defaults and search windows are tuned for **1280×720** video with the track near the centre. Other cameras need different crop values, and may need changes to the window positions in [`main.py`](main.py).
 - Keep the crop 390 px wide (`rightPoint - leftPoint`), since the search windows assume that width.
-- Curves wobble where the rails are faint, as in the snow clip.
+- Curves can jump to a neighbouring line where a rail is faint, for example around switches in snow.
 - When the camera moves off the track, the tracker still draws curves; it has no confidence check.
 - Night footage, switches, crossings and sharp curves are untested.
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| [`main.py`](main.py) | The rail tracker and command-line entry point |
+| [`docs/make_demo.py`](docs/make_demo.py) | Downloads the demo clips and builds the README figures |
+| [`docs/evaluate.py`](docs/evaluate.py) | Scores the tracker against hand-marked rail positions |
 
 ## Footage credits
 

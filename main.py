@@ -5,8 +5,8 @@ from math import comb
 import cv2
 import numpy as np
 
-# Vertical-line filter: responds to a bright stripe with darker sides.
-KERNEL = np.tile([-1, 1, 0, 1, -1], (5, 1))
+# Compares each pixel with its horizontal neighbourhood, to pick out narrow lines.
+LINE_FILTER = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 1))
 
 # Sliding-window search, in pixels of the cropped frame.
 LEFT_WINDOW = (20, 190)
@@ -17,8 +17,7 @@ ROW_HEIGHT = 15
 WINDOW_WIDTH = 60
 
 CURVE_SAMPLES = 50
-CURRENT_WEIGHT = 0.2
-HISTORY_WEIGHT = 0.8
+HISTORY_WEIGHT = 0.5
 
 GREEN, RED, BLUE, WHITE = (0, 255, 0), (0, 0, 255), (255, 0, 0), (255, 255, 255)
 
@@ -31,7 +30,7 @@ class RailTracker:
         self.history = None
 
     def process(self, frame):
-        """Return the image from every stage; "output" has the rails drawn on."""
+        """Return every stage image, plus "rails": the (x, y) points found on each side."""
         output = frame[self.top:, self.left:self.right].copy()
         gray = cv2.cvtColor(output, cv2.COLOR_BGR2GRAY)
         equalized = cv2.equalizeHist(gray)
@@ -40,15 +39,22 @@ class RailTracker:
         if self.history is None:
             self.history = blurred
         else:
-            self.history = cv2.addWeighted(blurred, CURRENT_WEIGHT, self.history, HISTORY_WEIGHT, 0)
+            self.history = cv2.addWeighted(blurred, 1 - HISTORY_WEIGHT, self.history, HISTORY_WEIGHT, 0)
 
-        filtered = cv2.filter2D(self.history, -1, KERNEL)
+        filtered = line_response(self.history)
         left_points, right_points = find_rails(filtered, output)
         draw_curve(output, left_points, RED)
         draw_curve(output, right_points, BLUE)
 
         return {"gray": gray, "equalized": equalized, "smoothed": self.history,
-                "filtered": filtered, "output": output}
+                "filtered": filtered, "output": output, "rails": (left_points, right_points)}
+
+
+def line_response(gray):
+    """Strength of thin lines, whether brighter (sunlit rail) or darker (rail on snow)."""
+    bright = cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, LINE_FILTER)
+    dark = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, LINE_FILTER)
+    return np.maximum(bright, dark)
 
 
 def find_rails(filtered, output):
@@ -87,7 +93,7 @@ def bezier_curve(points, samples=CURVE_SAMPLES):
     n = len(points) - 1
     t = np.linspace(0.0, 1.0, samples)
     basis = np.array([comb(n, i) * t ** (n - i) * (1 - t) ** i for i in range(n + 1)])
-    return (np.array(points).T @ basis).astype(np.int32).T
+    return np.einsum("is,ic->sc", basis, np.array(points)).astype(np.int32)
 
 
 def draw_curve(image, points, color):
