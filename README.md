@@ -8,9 +8,9 @@
 ![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?logo=opencv&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-<img src="docs/demo.gif" width="390" alt="Sliding windows and fitted curves following both rails of a synthetic track">
+<img src="docs/demo.gif" width="788" alt="Fitted curves following both rails in daylight and in snow">
 
-<sub>Output of <code>main.py</code> on a synthetic test track.</sub>
+<sub>Real cab-ride footage processed by <code>main.py</code>. <a href="#footage-credits">Footage credits</a></sub>
 
 </div>
 
@@ -27,12 +27,21 @@ pip install -r requirements.txt
 python main.py --input path/to/video.mp4
 ```
 
-No footage is included. To try it on a generated track and rebuild the images on this page:
+No footage is stored in the repository. To download the demo clips (about 115 MB) and rebuild the images on this page:
 
 ```bash
 pip install Pillow
 python docs/make_demo.py
 ```
+
+Then run the tracker on the downloaded clips:
+
+```bash
+python main.py -i "footage/ChS6-005 cab ride, Okulovka - Uglovka.webm" --leftPoint 340 --rightPoint 730 --topPoint 260
+python main.py -i "footage/ChS200-006 cab ride, Tosno station.webm" --leftPoint 560 --rightPoint 950 --topPoint 330
+```
+
+The crop values suit the segments shown above (from 2:50 and 0:10). Elsewhere in these clips the camera moves off the track.
 
 ## How it works
 
@@ -57,8 +66,17 @@ python docs/make_demo.py
 
 - The defaults and search windows are tuned for **1280×720** video with the track near the centre. Other cameras need different crop values, and may need changes to the window positions in [`main.py`](main.py).
 - Keep the crop 390 px wide (`rightPoint - leftPoint`), since the search windows assume that width.
-- The demo above uses clean synthetic footage. Expect worse results with shadows, switches, crossings or sharp curves.
+- Curves wobble where the rails are faint, as in the snow clip.
+- When the camera moves off the track, the tracker still draws curves; it has no confidence check.
+- Night footage, switches, crossings and sharp curves are untested.
+
+## Footage credits
+
+Both clips are from Wikimedia Commons under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The images on this page are excerpts, cropped and annotated by the tracker.
+
+- [ChS6-005 cab ride, Okulovka – Uglovka](https://commons.wikimedia.org/wiki/File:ChS6-005_cab_ride,_Okulovka_-_Uglovka.webm) by [TrainTrip](https://www.youtube.com/channel/UC42augjhEqQJcYKbLslCcVA) (daylight)
+- [ChS200-006 cab ride, Tosno station](https://commons.wikimedia.org/wiki/File:ChS200-006_cab_ride,_Tosno_station.webm) by [TrainTrip](https://www.youtube.com/channel/UC42augjhEqQJcYKbLslCcVA) (snow)
 
 ## Author
 
-[Pruthvi Omkar Geedh](https://github.com/pgeedh) · Released under the [MIT License](LICENSE).
+[Pruthvi Omkar Geedh](https://github.com/pgeedh) · Code released under the [MIT License](LICENSE).
